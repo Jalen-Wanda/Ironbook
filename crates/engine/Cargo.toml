@@ -1,0 +1,11 @@
+[package]
+name = "ironbook-engine"
+description = "Safe Rust bindings to the IronBook C++ matching engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"

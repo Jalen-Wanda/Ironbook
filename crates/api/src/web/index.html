@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IronBook</title>
+<style>
+  :root {
+    --bg: #101317;
+    --panel: #171b21;
+    --line: #262c35;
+    --text: #d5dae1;
+    --muted: #7f8896;
+    --buy: #3dae7a;
+    --sell: #e0564d;
+    --accent: #5a9bd4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .num { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .buy { color: var(--buy); } .sell { color: var(--sell); } .muted { color: var(--muted); }
+
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .5px; }
+  .chip { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+  .chip.live { color: var(--buy); border-color: var(--buy); }
+  .chip.sim { color: #d9a441; border-color: #d9a441; }
+  .spacer { flex: 1; }
+  header label { color: var(--muted); font-size: 13px; }
+  input, select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 4px; padding: 6px 8px; font: inherit; width: 100%;
+  }
+  header input { width: 120px; }
+  input:focus, select:focus { outline: 1px solid var(--accent); }
+  input:disabled { opacity: .45; }
+
+  main {
+    display: grid; grid-template-columns: 210px minmax(0, 1fr) 350px;
+    gap: 12px; padding: 12px; align-items: start;
+  }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+  .box + .box { margin-top: 12px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: right; font-weight: 500; font-size: 12px; color: var(--muted); padding: 3px 0; }
+  th:first-child, td:first-child { text-align: left; }
+  td { text-align: right; padding: 3px 0; }
+
+  #markets tr { cursor: pointer; }
+  #markets tr:hover td { background: #1d232b; }
+  #markets tr.sel td { background: #222a35; }
+  #markets td { padding: 6px 4px; }
+
+  #head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+  #sym { font-size: 20px; font-weight: 600; }
+  #px { font-size: 20px; }
+  #chart { width: 100%; height: 130px; display: block; }
+
+  .row { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 2px 8px; cursor: pointer; font-size: 13px; }
+  .row span { text-align: right; position: relative; z-index: 1; }
+  .row span:first-of-type { text-align: left; }
+  .row:hover { outline: 1px solid var(--line); }
+  .row .bar { position: absolute; top: 0; bottom: 0; right: 0; opacity: .16; z-index: 0; }
+  .row.ask .bar { background: var(--sell); } .row.bid .bar { background: var(--buy); }
+  .mid { padding: 6px 8px; margin: 3px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .colhead { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 0 8px 4px; font-size: 12px; color: var(--muted); }
+  .colhead span { text-align: right; } .colhead span:first-child { text-align: left; }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .tabs button {
+    padding: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+    border-radius: 4px; cursor: pointer; font: inherit; font-weight: 600;
+  }
+  .tabs button.on.b { background: var(--buy); color: #08130d; border-color: var(--buy); }
+  .tabs button.on.s { background: var(--sell); color: #1a0807; border-color: var(--sell); }
+  .field { margin-bottom: 8px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  #go { width: 100%; padding: 10px; border: 0; border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; color: #08130d; background: var(--buy); }
+  #go.sell { background: var(--sell); color: #1a0807; }
+  #est { font-size: 12px; color: var(--muted); margin: 2px 0 10px; min-height: 17px; }
+
+  .kv { display: flex; justify-content: space-between; padding: 2px 0; }
+  button.x { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 3px; cursor: pointer; font-size: 12px; padding: 1px 6px; }
+  button.x:hover { color: var(--sell); border-color: var(--sell); }
+  #tape { max-height: 220px; overflow: auto; }
+
+  #toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #222a35; border: 1px solid var(--line); padding: 9px 16px; border-radius: 6px;
+    opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; } #toast.err { border-color: var(--sell); }
+  .empty { color: var(--muted); padding: 6px 0; font-size: 13px; }
+
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>IRONBOOK</h1>
+  <span class="chip">paper trading</span>
+  <span id="feed" class="chip">connecting…</span>
+  <span class="spacer"></span>
+  <label>Account <input id="account" value="demo" maxlength="32" spellcheck="false"></label>
+</header>
+
+<main>
+  <aside class="box">
+    <h2>Markets</h2>
+    <table id="markets"></table>
+  </aside>
+
+  <section>
+    <div class="box">
+      <div id="head">
+        <span id="sym">—</span><span id="px" class="num"></span><span id="chg" class="num"></span>
+        <span class="spacer"></span><span id="ccy" class="muted"></span>
+      </div>
+      <svg id="chart" viewBox="0 0 600 130" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="box">
+      <h2>Order book</h2>
+      <div class="colhead"><span>Price</span><span>Size</span><span>Orders</span></div>
+      <div id="asks"></div>
+      <div class="mid"><span id="spread">spread —</span><span id="midpx"></span></div>
+      <div id="bids"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="box">
+      <h2>Order ticket</h2>
+      <div class="tabs">
+        <button id="tb" class="b on" type="button">Buy</button>
+        <button id="ts" class="s" type="button">Sell</button>
+      </div>
+      <div class="field"><label>Type</label>
+        <select id="type"><option value="limit">Limit</option><option value="market">Market</option></select></div>
+      <div class="field"><label>Price</label><input id="price" class="num" inputmode="decimal" placeholder="0.00"></div>
+      <div class="field"><label>Quantity</label><input id="qty" class="num" inputmode="numeric" value="10"></div>
+      <div id="est"></div>
+      <button id="go" type="button">Buy</button>
+    </div>
+
+    <div class="box">
+      <h2>Account</h2>
+      <div class="kv"><span class="muted">Cash</span><span id="cash" class="num"></span></div>
+      <div class="kv"><span class="muted">Available</span><span id="avail" class="num"></span></div>
+      <div class="kv"><span class="muted">Total value</span><span id="equity" class="num"></span></div>
+      <div class="kv"><span class="muted">P&amp;L</span><span id="pnl" class="num"></span></div>
+      <table id="positions" style="margin-top:8px"></table>
+    </div>
+
+    <div class="box">
+      <h2>Open orders</h2>
+      <table id="orders"></table>
+    </div>
+
+    <div class="box">
+      <h2>Recent trades</h2>
+      <div id="tape"><table id="trades"></table></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = t => (t / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = n => n.toLocaleString();
+
+const S = { symbol: null, side: 'buy', markets: [], book: null, account: null };
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((body && body.error) || r.statusText);
+  return body;
+}
+
+let toastTimer;
+function toast(msg, isErr) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 3500);
+}
+
+function accountName() { return $('account').value.trim().toLowerCase() || 'demo'; }
+function market(sym) { return S.markets.find(m => m.symbol === sym); }
+function priceOf(m) { return m ? (m.last_price ?? m.reference_price) : null; }
+
+// ---------------------------------------------------------------- markets
+async function loadMarkets() {
+  S.markets = await api('/markets');
+  const live = S.markets.some(m => m.source === 'live');
+  const sim = S.markets.some(m => m.source === 'simulated');
+  const chip = $('feed');
+  if (!S.markets.length) { chip.textContent = 'starting…'; chip.className = 'chip'; }
+  else if (live && !sim) { chip.textContent = 'live prices'; chip.className = 'chip live'; }
+  else if (live) { chip.textContent = 'mixed: some prices simulated'; chip.className = 'chip sim'; }
+  else { chip.textContent = 'simulated prices'; chip.className = 'chip sim'; }
+
+  if (!S.symbol && S.markets.length) { S.symbol = S.markets[0].symbol; loadSelected(); }
+
+  $('markets').innerHTML = S.markets.map(m => {
+    const p = m.reference_price;
+    let chg = '';
+    if (p && m.prev_close) {
+      const c = (p - m.prev_close) / m.prev_close * 100;
+      chg = `<span class="${c >= 0 ? 'buy' : 'sell'}">${c >= 0 ? '+' : ''}${c.toFixed(2)}%</span>`;
+    }
+    return `<tr data-s="${esc(m.symbol)}" class="${m.symbol === S.symbol ? 'sel' : ''}">
+      <td><b>${esc(m.symbol)}</b></td><td class="num">${p ? money(p) : '—'}<br>${chg}</td></tr>`;
+  }).join('');
+}
+
+$('markets').addEventListener('click', e => {
+  const tr = e.target.closest('tr');
+  if (!tr) return;
+  S.symbol = tr.dataset.s;
+  S.book = null;
+  $('price').value = '';
+  loadMarkets();
+  loadSelected();
+});
+
+// --------------------------------------------------------- selected symbol
+async function loadSelected() {
+  const sym = S.symbol;
+  if (!sym) return;
+  try {
+    const [book, trades, hist, acct] = await Promise.all([
+      api(`/books/${encodeURIComponent(sym)}?levels=10`),
+      api(`/trades/${encodeURIComponent(sym)}?limit=30`).catch(() => []),
+      api(`/history/${encodeURIComponent(sym)}`).catch(() => []),
+      api(`/accounts/${encodeURIComponent(accountName())}`),
+    ]);
+    if (sym !== S.symbol) return; // user switched while we were waiting
+    S.book = book; S.account = acct;
+    drawHeader(); drawChart(hist); drawBook(book); drawTrades(trades); drawAccount(acct);
+  } catch (e) { /* the next poll will try again */ }
+}
+
+function drawHeader() {
+  const m = market(S.symbol);
+  $('sym').textContent = S.symbol;
+  const p = priceOf(m);
+  $('px').textContent = p ? money(p) : '';
+  $('ccy').textContent = m && m.currency ? m.currency : '';
+  const chg = $('chg');
+  if (m && m.reference_price && m.prev_close) {
+    const c = (m.reference_price - m.prev_close) / m.prev_close * 100;
+    chg.textContent = `${c >= 0 ? '+' : ''}${c.toFixed(2)}%`;
+    chg.className = 'num ' + (c >= 0 ? 'buy' : 'sell');
+  } else chg.textContent = '';
+}
+
+function drawChart(h) {
+  const svg = $('chart');
+  if (h.length < 2) {
+    svg.innerHTML = '<text x="300" y="70" fill="#7f8896" text-anchor="middle" font-size="14">collecting price history…</text>';
+    return;
+  }
+  const ps = h.map(p => p.price);
+  let lo = Math.min(...ps), hi = Math.max(...ps);
+  if (hi === lo) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  const pts = ps.map((p, i) => `${(i / (ps.length - 1) * 600).toFixed(1)},${(125 - (p - lo) / (hi - lo) * 120).toFixed(1)}`);
+  const up = ps[ps.length - 1] >= ps[0];
+  const col = up ? '#3dae7a' : '#e0564d';
+  svg.innerHTML = `
+    <polyline points="${pts.join(' ')} 600,130 0,130" fill="${col}" fill-opacity="0.10" stroke="none"/>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
+}
+
+function drawBook(b) {
+  const max = Math.max(1, ...b.asks.map(l => l.quantity), ...b.bids.map(l => l.quantity));
+  const row = (l, cls) => `<div class="row ${cls}" data-p="${l.price}" data-side="${cls === 'ask' ? 'buy' : 'sell'}">
+      <div class="bar" style="width:${(l.quantity / max * 100).toFixed(0)}%"></div>
+      <span class="num ${cls === 'ask' ? 'sell' : 'buy'}">${money(l.price)}</span>
+      <span class="num">${whole(l.quantity)}</span><span class="num muted">${l.orders}</span></div>`;
+  // asks come best-first; show the best one closest to the middle
+  $('asks').innerHTML = b.asks.length ? b.asks.slice().reverse().map(l => row(l, 'ask')).join('') : '<div class="empty">no sellers</div>';
+  $('bids').innerHTML = b.bids.length ? b.bids.map(l => row(l, 'bid')).join('') : '<div class="empty">no buyers</div>';
+  $('spread').textContent = b.spread != null ? `spread ${money(b.spread)}` : 'spread —';
+  $('midpx').textContent = b.best_bid && b.best_ask ? `mid ${money((b.best_bid + b.best_ask) / 2)}` : '';
+  updateEstimate();
+}
+
+// click a price level to load it into the ticket
+document.addEventListener('click', e => {
+  const r = e.target.closest('.row');
+  if (!r) return;
+  $('type').value = 'limit';
+  syncType();
+  $('price').value = (Number(r.dataset.p) / 100).toFixed(2);
+  setSide(r.dataset.side);
+  updateEstimate();
+});
+
+function drawTrades(ts) {
+  $('trades').innerHTML = ts.length
+    ? ts.map(t => `<tr><td class="num muted">${new Date(t.time_ms).toLocaleTimeString()}</td>
+        <td class="num">${money(t.price)}</td><td class="num">${whole(t.quantity)}</td></tr>`).join('')
+    : '<tr><td class="empty">no trades yet</td></tr>';
+}
+
+function drawAccount(a) {
+  $('cash').textContent = money(a.cash);
+  $('avail').textContent = money(a.available_cash);
+  let value = a.cash;
+  a.positions.forEach(p => { const m = market(p.symbol); const px = priceOf(m); if (px) value += p.quantity * px; });
+  $('equity').textContent = money(value);
+  const pnl = value - a.starting_cash;
+  const el = $('pnl');
+  el.textContent = (pnl >= 0 ? '+' : '') + money(pnl);
+  el.className = 'num ' + (pnl > 0 ? 'buy' : pnl < 0 ? 'sell' : '');
+
+  $('positions').innerHTML = a.positions.length
+    ? '<tr><th>Holding</th><th>Qty</th><th>Value</th></tr>' + a.positions.map(p => {
+        const px = priceOf(market(p.symbol));
+        return `<tr><td>${esc(p.symbol)}</td><td class="num">${whole(p.quantity)}</td><td class="num">${px ? money(px * p.quantity) : '—'}</td></tr>`;
+      }).join('')
+    : '<tr><td class="empty">no holdings yet</td></tr>';
+
+  $('orders').innerHTML = a.open_orders.length
+    ? a.open_orders.map(o => `<tr><td>${esc(o.symbol)} <span class="${o.side === 'buy' ? 'buy' : 'sell'}">${o.side}</span></td>
+        <td class="num">${whole(o.remaining)} @ ${money(o.price)}</td>
+        <td><button class="x" data-id="${o.order_id}" data-sym="${esc(o.symbol)}">cancel</button></td></tr>`).join('')
+    : '<tr><td class="empty">none</td></tr>';
+}
+
+$('orders').addEventListener('click', async e => {
+  const b = e.target.closest('button.x');
+  if (!b) return;
+  try {
+    await api(`/orders/${encodeURIComponent(b.dataset.sym)}/${b.dataset.id}?account=${encodeURIComponent(accountName())}`, { method: 'DELETE' });
+    toast('Order cancelled');
+  } catch (err) { toast(err.message, true); }
+  loadSelected();
+});
+
+// ----------------------------------------------------------------- ticket
+function setSide(side) {
+  S.side = side;
+  $('tb').classList.toggle('on', side === 'buy');
+  $('ts').classList.toggle('on', side === 'sell');
+  const go = $('go');
+  go.textContent = side === 'buy' ? 'Buy' : 'Sell';
+  go.className = side === 'sell' ? 'sell' : '';
+  updateEstimate();
+}
+$('tb').onclick = () => setSide('buy');
+$('ts').onclick = () => setSide('sell');
+
+function syncType() { $('price').disabled = $('type').value === 'market'; }
+$('type').onchange = () => { syncType(); updateEstimate(); };
+$('price').oninput = updateEstimate;
+$('qty').oninput = updateEstimate;
+
+function updateEstimate() {
+  const qty = parseInt($('qty').value, 10);
+  const est = $('est');
+  if (!qty || qty < 1) { est.textContent = ''; return; }
+  let px;
+  if ($('type').value === 'limit') {
+    px = Math.round(parseFloat($('price').value) * 100);
+  } else if (S.book) {
+    // walk the book to estimate what a market order would cost
+    const levels = S.side === 'buy' ? S.book.asks : S.book.bids;
+    let left = qty, cost = 0;
+    for (const l of levels) { const take = Math.min(left, l.quantity); cost += take * l.price; left -= take; if (!left) break; }
+    est.textContent = left ? `book only has ${whole(qty - left)} available` : `about ${money(cost)} (${money(cost / qty)} avg)`;
+    return;
+  }
+  est.textContent = px > 0 ? `total ${money(px * qty)}` : '';
+}
+
+$('go').onclick = async () => {
+  if (!S.symbol) return;
+  const type = $('type').value;
+  const body = {
+    account: accountName(), symbol: S.symbol, side: S.side, type,
+    quantity: parseInt($('qty').value, 10),
+  };
+  if (type === 'limit') body.price = Math.round(parseFloat($('price').value) * 100);
+  try {
+    const r = await api('/orders', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    let avg = '';
+    if (r.trades.length) {
+      const cost = r.trades.reduce((s, t) => s + t.price * t.quantity, 0);
+      avg = ` at avg ${money(cost / r.filled)}`;
+    }
+    const text = {
+      filled: `Filled ${whole(r.filled)}${avg}`,
+      partially_filled: `Filled ${whole(r.filled)}${avg}; ${whole(r.remaining)} resting`,
+      resting: `Order placed, ${whole(r.remaining)} resting on the book`,
+      expired: r.filled ? `Filled ${whole(r.filled)}${avg}; ${whole(r.remaining)} unfilled (no liquidity)` : 'No liquidity: nothing filled',
+    }[r.status];
+    toast(text);
+  } catch (err) { toast(err.message, true); }
+  loadSelected();
+};
+
+$('account').addEventListener('change', () => { localStorageSet('account', accountName()); loadSelected(); });
+function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+function localStorageGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+
+// ------------------------------------------------------------------- boot
+$('account').value = localStorageGet('account') || 'demo';
+syncType();
+loadMarkets();
+setInterval(loadMarkets, 2000);
+setInterval(loadSelected, 1000);
+</script>
+</body>
+</html>

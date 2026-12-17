@@ -1,0 +1,18 @@
+[package]
+name = "ironbook-api"
+description = "REST API, paper-trading ledger and web UI over the IronBook matching engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ironbook-engine = { path = "../engine" }
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
